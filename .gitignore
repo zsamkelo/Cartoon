@@ -1,0 +1,46 @@
+﻿# Visual Studio / .NET
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build outputs (keep FFmpeg/bin)
+[Bb]uild/
+[Bb]in/
+[Oo]bj/
+**/bin/
+**/obj/
+
+# Keep FFmpeg binaries tracked
+!/FFmpeg/
+!/FFmpeg/bin/
+!/FFmpeg/bin/**
+
+# Rider
+.idea/
+*.iml
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pytest_cache/
+.venv/
+venv/
+
+# Logs
+*.log
+
+# Media and generated frames (per user request)
+*.mp4
+*.mov
+*.png
+wwwroot/temp/
+frames_in_*/
+frames_out_*/
+
+# OS junk
+.DS_Store
+Thumbs.db

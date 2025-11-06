@@ -1,0 +1,197 @@
+﻿@page "/"
+@using Cartoon.Services
+@using System
+@using System.IO
+@inject VideoProcessingService VideoService
+
+<PageTitle>Cartoon Video Converter</PageTitle>
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-12 col-lg-10 col-xl-8">
+            <div class="card shadow-lg border-0" style="border-radius: 20px;">
+                <div class="card-body p-4 p-md-5" style="background: linear-gradient(135deg, #FFF3B0, #FFCF86, #FFA69E); border-radius: 20px;">
+                    <h1 class="fw-bold text-center mb-2" style="color: #2E3A59;">🎨 Cartoon Video Converter</h1>
+                    <p class="text-center mb-4" style="color: #2E3A59;">Upload a video, pick a fun style, and we’ll turn it into a cute cartoon! ✨</p>
+
+                    <!-- Upload Section -->
+                    <div class="mb-4">
+                        <div class="mb-2 fw-bold" style="color:#2E3A59;">1) Choose a video to cartoonify</div>
+                        <div class="small text-muted mb-2">Pick a short video. We’ll make it adorable! 🐣</div>
+                        <InputFile OnChange="OnFileSelected" accept="video/*" class="form-control form-control-lg" />
+                        @if (!string.IsNullOrEmpty(_selectedFileName))
+                        {
+                            <div class="mt-2">
+                                <span class="badge rounded-pill text-dark" style="background:#FFF;border:1px solid rgba(0,0,0,.08); box-shadow: 0 2px 6px rgba(0,0,0,.08);">
+                                    📹 Selected: @_selectedFileName
+                                </span>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Style Section -->
+                    <div class="mb-4">
+                        <div class="mb-2 fw-bold" style="color:#2E3A59;">2) Pick a fun style</div>
+                        <div class="small text-muted mb-2">Try different looks like Pixar, Anime, or Comic. 🎭</div>
+                        <select class="form-select form-select-lg" @bind="_selectedStyle" disabled="@_useGan">
+                            <option value="Pixar 3D">Pixar 3D</option>
+                            <option value="Anime">Anime</option>
+                            <option value="Comic">Comic</option>
+                            <option value="Sketch">Sketch</option>
+                        </select>
+                    </div>
+
+                    <!-- GAN toggle -->
+                    <div class="mb-4">
+                        <input type="checkbox" id="useGan" @bind="_useGan" disabled="@(!_ganAvailable)" />
+                        <label for="useGan" class="ms-2 fw-bold" style="color:#2E3A59;">Use ONNX GAN cartoonization</label>
+                        <div class="small text-muted">Use the GAN model for a more “real cartoon” look (slower).</div>
+                        @if (!_ganAvailable)
+                        {
+                            <div class="small mt-1" style="color:#b71c1c;">
+                                ⚠️ ONNX model not found at @_onnxModelPath. The GAN option is disabled. See README for setup.
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center gap-2 mb-4">
+                        <button class="btn btn-lg text-white shadow-sm w-100 w-sm-auto px-4 py-2"
+                                style="background: linear-gradient(135deg, #9C27B0, #E040FB); border: none; border-radius: 14px;"
+                                disabled="@(!_canConvert || _isProcessing)" @onclick="OnConvertClick">
+                            @_convertButtonText
+                        </button>
+                        @if (_isProcessing)
+                        {
+                            <button class="btn btn-outline-danger btn-lg w-100 w-sm-auto px-4 py-2"
+                                    style="border-radius: 14px;" @onclick="OnCancelClick">Cancel</button>
+                        }
+                        @if (!_isProcessing)
+                        {
+                            <div class="small text-muted">Click Convert to see your cartoon! 🪄</div>
+                        }
+                    </div>
+
+                    <!-- Progress -->
+                    @if (_isProcessing)
+                    {
+                        <div class="mb-4">
+                            <div class="progress" style="height: 28px; border-radius: 16px; background: rgba(255,255,255,.55);">
+                                <div class="progress-bar progress-bar-striped progress-bar-animated"
+                                     role="progressbar"
+                                     aria-valuemin="0" aria-valuemax="100" aria-valuenow="@_progress"
+                                     style="width:@_progress%; transition: width .3s ease; background: linear-gradient(90deg, #42A5F5, #66BB6A);">
+                                    @_progress%
+                                </div>
+                            </div>
+                            <div class="small mt-2" style="color:#2E3A59;">Processing frames... Please keep this page open.</div>
+                        </div>
+                    }
+
+                    <!-- Error -->
+                    @if (!string.IsNullOrEmpty(_error))
+                    {
+                        <div class="alert alert-danger mb-4" role="alert">@_error</div>
+                    }
+
+                    <!-- Preview -->
+                    @if (!string.IsNullOrEmpty(_outputUrl))
+                    {
+                        <div class="mt-2 mb-1">
+                            <h5 class="fw-bold mb-2" style="color:#2E3A59;">3) Your Cartoon Video 🎬</h5>
+                            <div class="ratio ratio-16x9 mb-2" style="border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.15);">
+                                <video class="w-100 h-100" controls src="@_outputUrl"></video>
+                            </div>
+                            <a class="btn btn-success btn-lg shadow-sm px-4" style="border-radius: 12px;" href="@_outputUrl" download>
+                                ⬇️ Download MP4
+                            </a>
+                        </div>
+                    }
+
+                    <!-- Tips -->
+                    <div class="mt-4 small" style="color:#2E3A59; opacity:.9;">
+                        Tip: Make sure Python 3 and FFmpeg are installed. See README for setup.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IBrowserFile? _file;
+    private string _selectedFileName = string.Empty;
+    private string _selectedStyle = "Pixar 3D";
+    private bool _useGan = false;
+    private string _outputUrl = string.Empty;
+    private string _error = string.Empty;
+    private int _progress = 0;
+    private bool _isProcessing = false;
+    private bool _canConvert => _file != null && !_isProcessing;
+    private string _convertButtonText => _isProcessing ? "Converting..." : "Convert to Cartoon";
+    private CancellationTokenSource? _cts;
+
+    // GAN availability check
+    private bool _ganAvailable = false;
+    private string _onnxModelPath = string.Empty;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            var baseDir = AppContext.BaseDirectory;
+            _onnxModelPath = Path.Combine(baseDir, "Python", "models", "face_paint_512_v2_0.onnx");
+            _ganAvailable = File.Exists(_onnxModelPath);
+        }
+        catch
+        {
+            _ganAvailable = false;
+        }
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _file = e.File;
+        _selectedFileName = _file?.Name ?? string.Empty;
+        _outputUrl = string.Empty;
+        _error = string.Empty;
+        _progress = 0;
+    }
+
+    private async Task OnConvertClick()
+    {
+        if (_file is null) return;
+        _isProcessing = true;
+        _error = string.Empty;
+        _outputUrl = string.Empty;
+        _progress = 0;
+        _cts = new CancellationTokenSource();
+
+        var progress = new Progress<int>(async p =>
+        {
+            _progress = p;
+            await InvokeAsync(StateHasChanged);
+        });
+
+        try
+        {
+            var result = await VideoService.ProcessAsync(_file, _selectedStyle, _useGan, progress, _cts.Token);
+            _outputUrl = result.PublicUrl;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isProcessing = false;
+            _cts?.Dispose();
+            _cts = null;
+        }
+    }
+
+    private void OnCancelClick()
+    {
+        _cts?.Cancel();
+    }
+}

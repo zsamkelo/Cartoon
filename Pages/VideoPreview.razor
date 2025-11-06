@@ -1,0 +1,26 @@
+﻿@page "/preview"
+@page "/preview/{VideoUrl}"
+
+<PageTitle>Preview</PageTitle>
+
+<h3>Video Preview</h3>
+
+@if (!string.IsNullOrEmpty(DecodedUrl))
+{
+    <video class="w-100" controls src="@DecodedUrl"></video>
+    <div class="mt-2">
+        <a class="btn btn-success" href="@DecodedUrl" download>Download MP4</a>
+        <a class="btn btn-secondary ms-2" href="/">Back</a>
+    </div>
+}
+else
+{
+    <div class="alert alert-warning">No video URL provided.</div>
+}
+
+@code {
+    [Parameter]
+    public string? VideoUrl { get; set; }
+
+    private string DecodedUrl => string.IsNullOrEmpty(VideoUrl) ? string.Empty : Uri.UnescapeDataString(VideoUrl);
+}
